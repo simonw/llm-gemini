@@ -1107,10 +1107,10 @@ class GeminiEmbeddingModel(llm.EmbeddingModel):
         self.gemini_model_id = gemini_model_id
         self.output_dimensionality = output_dimensionality
 
-    def embed_batch(self, items):
+    def embed_batch(self, items, *, key=None):
         headers = {
             "Content-Type": "application/json",
-            "x-goog-api-key": self.get_key(),
+            "x-goog-api-key": self.get_key(key),
         }
         requests = []
         for item in items:

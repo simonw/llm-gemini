@@ -1,4 +1,5 @@
 from click.testing import CliRunner
+import httpx
 import llm
 from llm.cli import cli
 from llm.parts import StreamEvent
@@ -121,6 +122,61 @@ def test_embedding_batch(monkeypatch):
     responses = model.embed_batch(["First text", "Second text"])
     assert len(responses) == 2
     assert all(len(response) == 768 for response in responses)
+
+
+@pytest.fixture
+def embedding_requests(monkeypatch, tmp_path):
+    monkeypatch.setenv("LLM_USER_PATH", str(tmp_path))
+    monkeypatch.setenv("LLM_GEMINI_KEY", "environment-key")
+    requests = []
+    client_class = httpx.Client
+
+    def handle(request):
+        requests.append(request)
+        return httpx.Response(200, json={"embeddings": [{"values": [1.0, 0.0]}]})
+
+    monkeypatch.setattr(
+        httpx, "Client", lambda: client_class(transport=httpx.MockTransport(handle))
+    )
+    return requests
+
+
+@pytest.mark.parametrize("model_id", ("gemini-embedding-001", "gemini-embedding-2"))
+def test_embedding_interleaved_keys(embedding_requests, model_id):
+    model = llm.get_embedding_model(model_id)
+    assert model.key is None
+    first = model.embed_multi(["first"], key="first-key")
+    second = model.embed_multi(["second"], key="second-key")
+    try:
+        assert next(first) == [1.0, 0.0]
+        assert next(second) == [1.0, 0.0]
+    finally:
+        first.close()
+        second.close()
+
+    assert model.embed("default") == [1.0, 0.0]
+    assert [request.headers["x-goog-api-key"] for request in embedding_requests] == [
+        "first-key",
+        "second-key",
+        "environment-key",
+    ]
+    assert model.key is None
+
+
+@pytest.mark.parametrize(
+    "instance_key,call_key,expected_key",
+    (
+        (None, None, "environment-key"),
+        (None, "call-key", "call-key"),
+        ("instance-key", "call-key", "instance-key"),
+    ),
+)
+def test_embedding_batch_key(embedding_requests, instance_key, call_key, expected_key):
+    model = llm.get_embedding_model("gemini-embedding-2")
+    model.key = instance_key
+    assert model.embed_batch(["text"], key=call_key) == [[1.0, 0.0]]
+    assert embedding_requests[0].headers["x-goog-api-key"] == expected_key
+    assert model.key == instance_key
 
 
 def test_embedding_models():
