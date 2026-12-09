@@ -556,13 +556,13 @@ class _SharedGemini:
                 parts = []
                 for part in msg.parts:
                     if isinstance(part, TextPart):
-                        if part.text:
+                        sig = (
+                            (part.provider_metadata or {})
+                            .get("gemini", {})
+                            .get("thoughtSignature")
+                        )
+                        if part.text or sig:
                             text_part = {"text": part.text}
-                            sig = (
-                                (part.provider_metadata or {})
-                                .get("gemini", {})
-                                .get("thoughtSignature")
-                            )
                             if sig:
                                 text_part["thoughtSignature"] = sig
                             parts.append(text_part)
