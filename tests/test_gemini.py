@@ -1247,6 +1247,33 @@ def test_empty_text_part_retains_thought_signature(monkeypatch):
     }
 
 
+def test_signed_empty_text_part_replayed_in_message_history():
+    from llm.parts import Message, TextPart
+
+    model = llm.get_model("gemini-3.6-flash")
+    history = [
+        Message(role="user", parts=[TextPart(text="First question")]),
+        Message(
+            role="assistant",
+            parts=[
+                TextPart(text="answer"),
+                TextPart(text=""),
+                TextPart(
+                    text="",
+                    provider_metadata={"gemini": {"thoughtSignature": "c2ln"}},
+                ),
+            ],
+        ),
+        Message(role="user", parts=[TextPart(text="Follow-up")]),
+    ]
+    prompt = model.prompt(messages=history).prompt
+
+    assert model.build_request_body(prompt, None)["contents"][1] == {
+        "role": "model",
+        "parts": [{"text": "answer"}, {"text": "", "thoughtSignature": "c2ln"}],
+    }
+
+
 def test_native_code_execution_events_share_generated_id():
     model = llm.get_model("gemini-3.6-flash")
     raw_code = {
