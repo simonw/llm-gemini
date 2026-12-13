@@ -330,6 +330,12 @@ def cleanup_schema(schema, in_properties=False):
         if not in_properties:
             for key in keys_to_remove:
                 schema.pop(key, None)
+        # Gemini rejects "const" (from Pydantic Literal fields) and only
+        # supports string enums. A dict value is a property named "const".
+        if "const" in schema and not isinstance(schema["const"], dict):
+            const_value = schema.pop("const")
+            if isinstance(const_value, str) and "enum" not in schema:
+                schema["enum"] = [const_value]
         for key, value in list(schema.items()):
             # If the key is 'properties', set the flag for its value.
             if key == "properties" and isinstance(value, dict):
