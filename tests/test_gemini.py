@@ -403,6 +403,26 @@ def test_cleanup_schema_with_refs(schema, expected):
     assert result == expected
 
 
+def test_cleanup_schema_converts_literal_const():
+    from typing import Literal
+
+    class Pet(BaseModel):
+        kind: Literal["dog"]
+        legs: Literal[4]
+        const: str
+
+    result = cleanup_schema(Pet.model_json_schema())
+    assert result == {
+        "properties": {
+            "kind": {"enum": ["dog"], "title": "Kind", "type": "string"},
+            "legs": {"title": "Legs", "type": "integer"},
+            "const": {"title": "Const", "type": "string"},
+        },
+        "required": ["kind", "legs", "const"],
+        "type": "object",
+    }
+
+
 def test_recursive_schema_raises_error():
     """Test that recursive self-referential schemas raise a descriptive error."""
     # Simulate a recursive Node class: Node has a field 'next' that references Node
