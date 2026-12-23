@@ -1390,3 +1390,25 @@ def test_google_search_grounding_metadata_is_raw_and_text_is_unchanged():
     assert events[0].type == "text"
     assert events[0].chunk == "Pelicans live worldwide."
     assert events[0].provider_metadata == {"gemini": {"groundingMetadata": grounding}}
+
+
+def test_usage_only_final_event():
+    from unittest.mock import Mock
+    from llm_gemini import GeminiPro
+
+    response = Mock(
+        response_json={
+            "modelVersion": "gemini-test",
+            "usageMetadata": {
+                "promptTokenCount": 5,
+                "candidatesTokenCount": 3,
+                "thoughtsTokenCount": 2,
+            },
+        }
+    )
+    GeminiPro("gemini-test").set_usage(response)
+
+    response.set_usage.assert_called_once_with(
+        input=5, output=5, details={"candidatesTokenCount": 3, "thoughtsTokenCount": 2}
+    )
+    assert response.response_json == {"modelVersion": "gemini-test"}
