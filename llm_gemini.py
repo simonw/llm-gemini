@@ -326,15 +326,16 @@ def cleanup_schema(schema, in_properties=False):
         _resolve_refs(schema, defs)
 
     if isinstance(schema, dict):
-        # Only remove keys if we're not inside a 'properties' block.
-        if not in_properties:
-            for key in keys_to_remove:
+        for key in keys_to_remove:
+            # "title" is kept on schemas inside a 'properties' block.
+            if key != "title" or not in_properties:
                 schema.pop(key, None)
         for key, value in list(schema.items()):
-            # If the key is 'properties', set the flag for its value.
             if key == "properties" and isinstance(value, dict):
-                cleanup_schema(value, in_properties=True)
-            else:
+                # The keys here are property names, only the values are schemas.
+                for property_schema in value.values():
+                    cleanup_schema(property_schema, in_properties=True)
+            elif key not in ("const", "default", "enum", "example", "examples"):  # data
                 cleanup_schema(value, in_properties=in_properties)
     elif isinstance(schema, list):
         for item in schema:
