@@ -221,6 +221,37 @@ def test_cleanup_schema(schema, expected):
     assert result == expected
 
 
+def test_cleanup_schema_nested_unsupported_keys():
+    def strict_object(properties):
+        return {
+            "type": "object",
+            "additionalProperties": False,
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": properties,
+        }
+
+    schema = strict_object(
+        {
+            "dog": strict_object({"additionalProperties": {"type": "string"}}),
+            "dogs": {"type": "array", "items": strict_object({})},
+            "pet": {"anyOf": [strict_object({}), {"type": "null"}]},
+            "raw": {"type": "object", "default": {"additionalProperties": 1}},
+        }
+    )
+    assert cleanup_schema(schema) == {
+        "type": "object",
+        "properties": {
+            "dog": {
+                "type": "object",
+                "properties": {"additionalProperties": {"type": "string"}},
+            },
+            "dogs": {"type": "array", "items": {"type": "object", "properties": {}}},
+            "pet": {"anyOf": [{"type": "object", "properties": {}}, {"type": "null"}]},
+            "raw": {"type": "object", "default": {"additionalProperties": 1}},
+        },
+    }
+
+
 # Tests for $ref resolution - patterns that now work with nested models
 @pytest.mark.parametrize(
     "schema,expected",
