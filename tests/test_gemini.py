@@ -1,4 +1,5 @@
 from click.testing import CliRunner
+import httpx
 import llm
 from llm.cli import cli
 from llm.parts import StreamEvent
@@ -121,6 +122,24 @@ def test_embedding_batch(monkeypatch):
     responses = model.embed_batch(["First text", "Second text"])
     assert len(responses) == 2
     assert all(len(response) == 768 for response in responses)
+
+
+@pytest.mark.parametrize("count", [0, 1, 3])
+def test_embedding_batch_wrong_count(monkeypatch, count):
+    def post(self, url, **kwargs):
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"embeddings": [{"values": [0.5]} for _ in range(count)]},
+        )
+
+    monkeypatch.setattr(httpx.Client, "post", post)
+    monkeypatch.setenv("LLM_GEMINI_KEY", "test-key")
+    model = llm.get_embedding_model("gemini-embedding-001")
+    vectors = model.embed_multi(["first", "second", "third"], batch_size=2)
+    # A partial batch would shift the positions of all subsequent vectors.
+    with pytest.raises(llm.ModelError, match=f"Expected 2 embeddings, got {count}"):
+        next(vectors)
 
 
 def test_embedding_models():
