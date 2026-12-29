@@ -1132,7 +1132,12 @@ class GeminiEmbeddingModel(llm.EmbeddingModel):
             )
 
         response.raise_for_status()
-        values = [item["values"] for item in response.json()["embeddings"]]
+        embeddings = response.json()["embeddings"]
+        if len(embeddings) != len(requests):
+            raise llm.ModelError(
+                f"Expected {len(requests)} embeddings, got {len(embeddings)}"
+            )
+        values = [item["values"] for item in embeddings]
         # gemini-embedding-2 normalizes reduced vectors automatically, but
         # gemini-embedding-001 requires callers to normalize them.
         if (
